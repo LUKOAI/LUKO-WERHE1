@@ -29,16 +29,17 @@ WANTED_PREFIXES = ("app/",)
 WANTED_ROOT = {
     "main.py", "update.py", "requirements.txt", "config.example.json",
     "INSTRUKCJA.md", "INSTRUKCJA.pdf", "README.md",
+    "Instaluj.bat", "Aktualizuj.bat",
 }
 # Awaryjna lista, gdyby API GitHub nie odpowiedzialo
 FALLBACK = [
     "main.py", "update.py", "requirements.txt", "config.example.json",
-    "INSTRUKCJA.md", "INSTRUKCJA.pdf",
+    "INSTRUKCJA.md", "INSTRUKCJA.pdf", "Instaluj.bat", "Aktualizuj.bat",
     "app/__init__.py", "app/amazon_capture.py", "app/apilo_auth.py",
     "app/apilo_client.py", "app/apilo_panel_capture.py", "app/browser_session.py",
     "app/config.py", "app/filtering.py", "app/gui.py", "app/logging_setup.py",
-    "app/models.py", "app/pdf_generator.py", "app/pipeline.py",
-    "app/summary_export.py", "app/tracking_capture.py",
+    "app/models.py", "app/paths.py", "app/pdf_generator.py", "app/pipeline.py",
+    "app/shortcut.py", "app/summary_export.py", "app/tracking_capture.py",
 ]
 
 

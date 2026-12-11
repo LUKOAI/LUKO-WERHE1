@@ -164,15 +164,21 @@ class DocumentPipeline:
         log_cb: LogCallback | None = None,
     ) -> PipelineOutput:
         month_label = f"{date_from.strftime('%Y_%m')}"
-        output_dir = Path(self.config.output_root) / f"PDFy_{month_label}"
+        output_dir = self.config.output_root_path / f"PDFy_{month_label}"
         # DO_WYDRUKU: tylko gotowe PDF-y zamowien spelniajacych kryteria + podsumowania
         # DO_KONTROLI: wszystkie zebrane materialy robocze (screenshoty, pojedyncze
         #              faktury, pliki DEBUG/INVALID, materialy zamowien pominietych)
         print_dir = output_dir / "DO_WYDRUKU"
         kontrola_dir = output_dir / "DO_KONTROLI"
-        output_dir.mkdir(parents=True, exist_ok=True)
-        print_dir.mkdir(parents=True, exist_ok=True)
-        kontrola_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            output_dir.mkdir(parents=True, exist_ok=True)
+            print_dir.mkdir(parents=True, exist_ok=True)
+            kontrola_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError(
+                f"Nie mozna utworzyc folderu wynikow: {output_dir} ({exc.strerror or exc}). "
+                "Zmien folder wynikow w zakladce Ustawienia."
+            ) from exc
 
         def log(msg: str) -> None:
             self.logger.info(msg)

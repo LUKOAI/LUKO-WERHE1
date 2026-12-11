@@ -12,6 +12,7 @@ call .venv\Scripts\activate
 echo [3/5] Instalacja zaleznosci...
 pip install --upgrade pip
 pip install -r requirements.txt
+pip install pyinstaller
 
 echo [4/5] Instalacja przegladarki Playwright (Chromium)...
 python -m playwright install chromium

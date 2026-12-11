@@ -1,0 +1,2 @@
+# Pliki .bat musza miec konce linii CRLF w kazdej formie pobrania (ZIP, raw, update.py)
+*.bat -text

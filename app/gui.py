@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import threading
+import tkinter.filedialog as fdialog
 import tkinter.messagebox as mbox
 from datetime import date, datetime
 from pathlib import Path
@@ -12,21 +16,28 @@ from app.apilo_auth import authenticate, ApiloAuthError
 from app.browser_session import open_login, has_session
 from app.config import AppConfig, ConfigError, bootstrap_config, load_config, save_config, safe_config_preview
 from app.logging_setup import setup_logging, start_run_log, stop_run_log
+from app.paths import (
+    APP_DIR, CONFIG_PATH, DEFAULT_OUTPUT_DIRNAME, LOGS_DIR,
+    check_writable_dir, is_inside_app_dir, resolve_path, to_stored,
+)
 from app.pipeline import DocumentPipeline
+from app.shortcut import create_desktop_shortcut
 
 
 class App(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Auto_Potwierdzenia")
-        self.geometry("1020x780")
+        self.geometry("1020x820")
 
         ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
 
-        self.config_path = Path("config.json")
+        # Wszystko obok programu — niezaleznie od tego, skad go uruchomiono
+        self.config_path = CONFIG_PATH
         self.config_obj = self._load_or_bootstrap()
-        self.logger = setup_logging(Path("logs/app.log"), self._append_log)
+        self.logger = setup_logging(LOGS_DIR / "app.log", self._append_log)
+        self._is_running = False
 
         self._build_ui()
         self._refresh_config_preview()
@@ -38,8 +49,11 @@ class App(ctk.CTk):
             return bootstrap_config(self.config_path)
 
     def _build_ui(self) -> None:
-        frame = ctk.CTkFrame(self)
-        frame.pack(fill="both", expand=True, padx=12, pady=12)
+        self.tabs = ctk.CTkTabview(self)
+        self.tabs.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+        frame = self.tabs.add("Generowanie")
+        self._build_settings_tab(self.tabs.add("Ustawienia"))
+        self.tabs.set("Generowanie")
 
         # === Konfiguracja Apilo (OAuth) ===
         cfg_label = ctk.CTkLabel(frame, text="Konfiguracja Apilo (OAuth)", font=("Arial", 16, "bold"))
@@ -177,6 +191,201 @@ class App(ctk.CTk):
         self.log_box = ctk.CTkTextbox(frame, width=960, height=220, font=("Consolas", 10))
         self.log_box.pack(padx=8, pady=4, fill="both", expand=True)
 
+    # ------------------------------------------------------------------
+    # Zakladka "Ustawienia": gdzie lezy program, gdzie trafiaja wyniki, skrot
+    # ------------------------------------------------------------------
+    def _build_settings_tab(self, tab) -> None:
+        bold = ("Arial", 14, "bold")
+        hint = {"font": ("Arial", 11), "text_color": "#555555", "justify": "left"}
+
+        # Folder programu (tylko do odczytu)
+        ctk.CTkLabel(tab, text="Folder programu", font=bold).pack(anchor="w", padx=12, pady=(14, 2))
+        row = ctk.CTkFrame(tab, fg_color="transparent")
+        row.pack(fill="x", padx=12)
+        self.app_dir_entry = ctk.CTkEntry(row, width=720)
+        self.app_dir_entry.insert(0, str(APP_DIR))
+        self.app_dir_entry.configure(state="readonly")
+        self.app_dir_entry.pack(side="left")
+        ctk.CTkButton(row, text="Otworz folder", width=140, fg_color="#607D8B", hover_color="#455A64",
+                      command=lambda: self._open_folder(APP_DIR)).pack(side="left", padx=8)
+        ctk.CTkLabel(tab, text=(
+            "Tu program trzyma swoje pliki: config.json (ustawienia), logs (logi), "
+            "browser_profiles (logowania).\n"
+            "Caly folder mozna przeniesc w inne miejsce - program sam ustali, gdzie jest "
+            "(po przeniesieniu utworz skrot ponownie)."
+        ), **hint).pack(anchor="w", padx=12, pady=(2, 12))
+
+        # Folder wynikow
+        ctk.CTkLabel(tab, text="Folder wynikow (PDF-y)", font=bold).pack(anchor="w", padx=12, pady=(6, 2))
+        row = ctk.CTkFrame(tab, fg_color="transparent")
+        row.pack(fill="x", padx=12)
+        self.output_entry = ctk.CTkEntry(row, width=720)
+        self.output_entry.insert(0, str(self.config_obj.output_root_path))
+        self.output_entry.pack(side="left")
+        ctk.CTkButton(row, text="Wybierz...", width=140,
+                      command=self._choose_output_dir).pack(side="left", padx=8)
+        row = ctk.CTkFrame(tab, fg_color="transparent")
+        row.pack(fill="x", padx=12, pady=(6, 0))
+        ctk.CTkButton(row, text="Zapisz", width=120, fg_color="#4CAF50", hover_color="#388E3C",
+                      command=self._save_output_from_entry).pack(side="left")
+        ctk.CTkButton(row, text="Przywroc domyslny", width=160, fg_color="#607D8B", hover_color="#455A64",
+                      command=self._reset_output_dir).pack(side="left", padx=8)
+        ctk.CTkButton(row, text="Otworz folder wynikow", width=180, fg_color="#607D8B", hover_color="#455A64",
+                      command=self._open_output_dir).pack(side="left")
+        ctk.CTkLabel(tab, text=(
+            f"Domyslnie: {APP_DIR / DEFAULT_OUTPUT_DIRNAME}  (obok programu).\n"
+            "W srodku powstaja foldery miesiecy, np. PDFy_2026_12 z podfolderami DO_WYDRUKU i DO_KONTROLI."
+        ), **hint).pack(anchor="w", padx=12, pady=(4, 12))
+
+        # Skrot na pulpicie
+        ctk.CTkLabel(tab, text="Skrot na pulpicie", font=bold).pack(anchor="w", padx=12, pady=(6, 2))
+        row = ctk.CTkFrame(tab, fg_color="transparent")
+        row.pack(fill="x", padx=12)
+        ctk.CTkButton(row, text="Utworz skrot na pulpicie", width=220,
+                      command=self._create_shortcut).pack(side="left")
+        self.shortcut_status = ctk.CTkLabel(row, text="", font=("Arial", 11))
+        self.shortcut_status.pack(side="left", padx=10)
+        ctk.CTkLabel(tab, text="Skrot uruchamia program z tego folderu, bez czarnego okna konsoli.",
+                     **hint).pack(anchor="w", padx=12, pady=(2, 12))
+
+        # Logi
+        ctk.CTkLabel(tab, text="Logi", font=bold).pack(anchor="w", padx=12, pady=(6, 2))
+        row = ctk.CTkFrame(tab, fg_color="transparent")
+        row.pack(fill="x", padx=12)
+        ctk.CTkButton(row, text="Otworz folder logow", width=220, fg_color="#607D8B", hover_color="#455A64",
+                      command=lambda: self._open_folder(LOGS_DIR)).pack(side="left")
+        ctk.CTkLabel(tab, text=(
+            "Przy zglaszaniu problemu wyslij plik run_DATA_GODZINA.log z ostatniego uruchomienia."
+        ), **hint).pack(anchor="w", padx=12, pady=(2, 12))
+
+    def _open_folder(self, path: Path) -> None:
+        path = Path(path)
+        if not path.exists():
+            mbox.showinfo("Folder", f"Ten folder jeszcze nie istnieje:\n{path}\n\n"
+                                    "Powstanie przy pierwszym uzyciu.")
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(str(path))  # noqa: S606 — otwarcie folderu w Eksploratorze
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(path)])
+            else:
+                subprocess.Popen(["xdg-open", str(path)])
+        except Exception as exc:
+            mbox.showerror("Blad", f"Nie udalo sie otworzyc folderu:\n{path}\n{exc}")
+
+    def _set_output_entry(self, path: Path) -> None:
+        self.output_entry.delete(0, "end")
+        self.output_entry.insert(0, str(path))
+
+    def _apply_output_root(self, path: Path, ask_create: bool = True) -> bool:
+        """Sprawdza folder wynikow i zapisuje go w config.json. True gdy zapisano."""
+        if self._is_running:
+            mbox.showwarning("Trwa generowanie",
+                             "Folder wynikow mozna zmienic po zakonczeniu generowania.")
+            return False
+        path = Path(path)
+        if not path.exists():
+            if ask_create and not mbox.askyesno(
+                    "Folder nie istnieje", f"Ten folder nie istnieje:\n{path}\n\nUtworzyc go?"):
+                return False
+            try:
+                path.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                mbox.showerror("Blad", f"Nie udalo sie utworzyc folderu:\n{path}\n{exc.strerror or exc}")
+                return False
+        problem = check_writable_dir(path)
+        if problem:
+            mbox.showerror("Blad", problem + "\n\nWybierz inny folder.")
+            return False
+        previous = self.config_obj.output_root
+        self.config_obj.output_root = to_stored(path)
+        try:
+            save_config(self.config_obj, self.config_path)
+        except OSError as exc:
+            self.config_obj.output_root = previous
+            mbox.showerror("Blad", f"Nie udalo sie zapisac config.json:\n{exc.strerror or exc}")
+            return False
+        self._set_output_entry(self.config_obj.output_root_path)
+        self._append_log(f"Folder wynikow: {self.config_obj.output_root_path}")
+        return True
+
+    def _choose_output_dir(self) -> None:
+        current = self.config_obj.output_root_path
+        chosen = fdialog.askdirectory(
+            title="Wybierz folder wynikow",
+            initialdir=str(current if current.exists() else APP_DIR),
+            mustexist=False,
+        )
+        if chosen and self._apply_output_root(resolve_path(chosen)):
+            mbox.showinfo("OK", f"Zapisano. Wyniki beda trafialy do:\n{self.config_obj.output_root_path}")
+
+    def _save_output_from_entry(self) -> None:
+        raw = self.output_entry.get().strip()
+        if not raw:
+            self._reset_output_dir()
+            return
+        if self._apply_output_root(resolve_path(raw)):
+            mbox.showinfo("OK", f"Zapisano. Wyniki beda trafialy do:\n{self.config_obj.output_root_path}")
+
+    def _reset_output_dir(self) -> None:
+        if self._apply_output_root(APP_DIR / DEFAULT_OUTPUT_DIRNAME, ask_create=False):
+            mbox.showinfo("OK", "Przywrocono folder domyslny (obok programu):\n"
+                                f"{self.config_obj.output_root_path}")
+
+    def _open_output_dir(self) -> None:
+        self._open_folder(self.config_obj.output_root_path)
+
+    def _create_shortcut(self) -> None:
+        res = create_desktop_shortcut()
+        if res.ok:
+            self.shortcut_status.configure(text="Utworzono.")
+            mbox.showinfo("Skrot na pulpicie", res.message + (f"\n\n{res.path}" if res.path else ""))
+        else:
+            self.shortcut_status.configure(text="Nie udalo sie.")
+            mbox.showerror("Skrot na pulpicie", res.message)
+
+    def _ensure_output_root(self) -> bool:
+        """Przed startem generowania: folder wynikow musi istniec i dac sie zapisac.
+
+        W folderze programu tworzymy go bez pytania. Poza nim (np. sciezka z innego
+        komputera) NIGDY nie budujemy po cichu calego drzewa folderow — pytamy.
+        """
+        path = self.config_obj.output_root_path
+        default = APP_DIR / DEFAULT_OUTPUT_DIRNAME
+        if not path.exists():
+            if not is_inside_app_dir(path):
+                answer = mbox.askyesnocancel(
+                    "Folder wynikow nie istnieje",
+                    f"Ustawiony folder wynikow nie istnieje:\n{path}\n\n"
+                    "TAK - utworz ten folder\n"
+                    f"NIE - uzyj folderu domyslnego obok programu:\n{default}\n"
+                    "ANULUJ - przerwij",
+                )
+                if answer is None:
+                    return False
+                if answer is False:
+                    path = default
+                    self.config_obj.output_root = to_stored(path)
+                    try:
+                        save_config(self.config_obj, self.config_path)
+                    except OSError as exc:
+                        mbox.showerror("Blad", f"Nie udalo sie zapisac config.json:\n{exc.strerror or exc}")
+                        return False
+                    self._set_output_entry(path)
+            try:
+                path.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                mbox.showerror("Blad", f"Nie udalo sie utworzyc folderu wynikow:\n{path}\n"
+                                       f"{exc.strerror or exc}\n\n"
+                                       "Wybierz inny folder w zakladce Ustawienia.")
+                return False
+        problem = check_writable_dir(path)
+        if problem:
+            mbox.showerror("Blad", problem + "\n\nWybierz inny folder w zakladce Ustawienia.")
+            return False
+        return True
+
     def _append_log(self, msg: str) -> None:
         self.log_box.insert("end", msg + "\n")
         self.log_box.see("end")
@@ -226,6 +435,7 @@ class App(ctk.CTk):
         self.cfg_preview.configure(text=safe_config_preview(self.config_obj))
 
     def _set_running(self, is_running: bool) -> None:
+        self._is_running = is_running
         state = "disabled" if is_running else "normal"
         self.run_btn.configure(state=state)
         self.test_btn.configure(state=state)
@@ -246,6 +456,9 @@ class App(ctk.CTk):
             mbox.showerror("Blad", "Najpierw kliknij 'Polacz z Apilo' zeby uzyskac token.")
             return
 
+        if not self._ensure_output_root():
+            return
+
         d_from = self.from_cal.get_date()
         d_to = self.to_cal.get_date()
 
@@ -264,7 +477,7 @@ class App(ctk.CTk):
             try:
                 # osobny plik logu na kazde uruchomienie (data i godzina w nazwie)
                 stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-                run_handler, run_log_path = start_run_log(self.logger, Path("logs"), stamp)
+                run_handler, run_log_path = start_run_log(self.logger, LOGS_DIR, stamp)
                 self.logger.info(f"Log tego uruchomienia: {run_log_path.resolve()}")
 
                 pipeline = DocumentPipeline(self.config_obj, self.logger)

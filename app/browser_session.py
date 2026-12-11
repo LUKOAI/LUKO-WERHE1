@@ -31,7 +31,7 @@ def _profile_dir(config: AppConfig, site: str) -> Path:
     amazon_us wspoldzieli profil z amazon — jeden profil Firefox trzyma
     cookies obu domen (sellercentral-europe i sellercentral.amazon.com).
     """
-    base = Path(config.browser_profiles_dir)
+    base = config.browser_profiles_path  # wzgledna -> wzgledem folderu programu
     folder = "amazon" if site in ("amazon", "amazon_us") else site
     path = base / folder
     path.mkdir(parents=True, exist_ok=True)
@@ -120,7 +120,7 @@ def is_browser_dead(exc: BaseException) -> bool:
 
 def has_session(config: AppConfig, site: str) -> bool:
     """Sprawdza czy istnieje zapisany profil dla serwisu (czy logowano sie wczesniej)."""
-    profile = Path(config.browser_profiles_dir) / site
+    profile = config.browser_profiles_path / site
     # Firefox profil zawiera m.in. cookies.sqlite po zalogowaniu
     return profile.exists() and any(profile.iterdir())
 
