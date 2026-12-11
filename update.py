@@ -7,8 +7,8 @@ Pobiera WSZYSTKIE pliki programu z galezi produkcyjnej — z konkretnego commita
 wiec zestaw plikow jest zawsze spojny. Najpierw sciaga wszystko do pamieci,
 dopiero potem zapisuje: jesli cokolwiek sie nie pobierze, NIC nie jest zmieniane.
 
-Nie rusza: config.json (ustawienia i tokeny), Auto_Potwierdzenia.bat (sciezka
-na tym komputerze), browser_profiles (logowania), logs, wynikow.
+Nie rusza: config.json (ustawienia i tokeny), browser_profiles (logowania),
+logs, wynikow.
 """
 from __future__ import annotations
 
@@ -23,18 +23,19 @@ BRANCH = "claude/desktop-automation-tool-PhjMR"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}"
 
 # Pliki nigdy nie nadpisywane (lokalne dane / ustawienia tego komputera)
-NEVER = {"config.json", "Auto_Potwierdzenia.bat"}
+NEVER = {"config.json"}
 # Co pobieramy: kod aplikacji + pliki pomocnicze
 WANTED_PREFIXES = ("app/",)
 WANTED_ROOT = {
     "main.py", "update.py", "requirements.txt", "config.example.json",
     "INSTRUKCJA.md", "INSTRUKCJA.pdf", "README.md",
-    "Instaluj.bat", "Aktualizuj.bat",
+    "Instaluj.bat", "Aktualizuj.bat", "Auto_Potwierdzenia.bat", "WERHE_Uruchom.bat",
 }
 # Awaryjna lista, gdyby API GitHub nie odpowiedzialo
 FALLBACK = [
     "main.py", "update.py", "requirements.txt", "config.example.json",
-    "INSTRUKCJA.md", "INSTRUKCJA.pdf", "Instaluj.bat", "Aktualizuj.bat",
+    "INSTRUKCJA.md", "INSTRUKCJA.pdf", "README.md",
+    "Instaluj.bat", "Aktualizuj.bat", "Auto_Potwierdzenia.bat", "WERHE_Uruchom.bat",
     "app/__init__.py", "app/amazon_capture.py", "app/apilo_auth.py",
     "app/apilo_client.py", "app/apilo_panel_capture.py", "app/browser_session.py",
     "app/config.py", "app/filtering.py", "app/gui.py", "app/logging_setup.py",

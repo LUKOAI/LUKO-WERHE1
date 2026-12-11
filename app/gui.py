@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import threading
+import traceback
 import tkinter.filedialog as fdialog
 import tkinter.messagebox as mbox
 from datetime import date, datetime
@@ -18,7 +19,7 @@ from app.config import AppConfig, ConfigError, bootstrap_config, load_config, sa
 from app.logging_setup import setup_logging, start_run_log, stop_run_log
 from app.paths import (
     APP_DIR, CONFIG_PATH, DEFAULT_OUTPUT_DIRNAME, LOGS_DIR,
-    check_writable_dir, is_inside_app_dir, resolve_path, to_stored,
+    check_writable_dir, is_inside_app_dir, path_exists, resolve_path, to_stored,
 )
 from app.pipeline import DocumentPipeline
 from app.shortcut import create_desktop_shortcut
@@ -28,7 +29,7 @@ class App(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Auto_Potwierdzenia")
-        self.geometry("1020x820")
+        self.geometry("1020x780")
 
         ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
@@ -41,6 +42,32 @@ class App(ctk.CTk):
 
         self._build_ui()
         self._refresh_config_preview()
+
+    def report_callback_exception(self, exc, val, tb) -> None:
+        """Blad w obsludze przycisku nie moze zniknac bez sladu.
+
+        Program dziala bez konsoli (pythonw), wiec domyslne wypisanie bledu na
+        ekran konsoli nikomu nic nie mowi. Zawsze zapisujemy do logu, a okno
+        z komunikatem pokazujemy, gdy blad pochodzi z kodu programu.
+        """
+        details = "".join(traceback.format_exception(exc, val, tb))
+        try:
+            self.logger.error("Nieoczekiwany blad w oknie programu:\n" + details)
+        except Exception:
+            pass
+        own_code = os.path.join(str(APP_DIR), "app") + os.sep
+        frame_tb, ours = tb, False
+        while frame_tb is not None:
+            if own_code in (frame_tb.tb_frame.f_code.co_filename or ""):
+                ours = True
+                break
+            frame_tb = frame_tb.tb_next
+        if ours:
+            try:
+                mbox.showerror("Blad", f"Wystapil nieoczekiwany blad:\n{val}\n\n"
+                                       f"Szczegoly zapisano w pliku:\n{LOGS_DIR / 'app.log'}")
+            except Exception:
+                pass
 
     def _load_or_bootstrap(self) -> AppConfig:
         try:
@@ -188,7 +215,7 @@ class App(ctk.CTk):
         log_label = ctk.CTkLabel(frame, text="Logi", font=("Arial", 14, "bold"))
         log_label.pack(anchor="w", padx=8, pady=(8, 2))
 
-        self.log_box = ctk.CTkTextbox(frame, width=960, height=220, font=("Consolas", 10))
+        self.log_box = ctk.CTkTextbox(frame, width=960, height=180, font=("Consolas", 10))
         self.log_box.pack(padx=8, pady=4, fill="both", expand=True)
 
     # ------------------------------------------------------------------
@@ -220,7 +247,9 @@ class App(ctk.CTk):
         row = ctk.CTkFrame(tab, fg_color="transparent")
         row.pack(fill="x", padx=12)
         self.output_entry = ctk.CTkEntry(row, width=720)
-        self.output_entry.insert(0, str(self.config_obj.output_root_path))
+        self._output_entry_shown = str(self.config_obj.output_root_path)
+        self.output_entry.insert(0, self._output_entry_shown)
+        self.output_entry.bind("<Return>", lambda _event: self._save_output_from_entry())
         self.output_entry.pack(side="left")
         ctk.CTkButton(row, text="Wybierz...", width=140,
                       command=self._choose_output_dir).pack(side="left", padx=8)
@@ -260,9 +289,9 @@ class App(ctk.CTk):
 
     def _open_folder(self, path: Path) -> None:
         path = Path(path)
-        if not path.exists():
-            mbox.showinfo("Folder", f"Ten folder jeszcze nie istnieje:\n{path}\n\n"
-                                    "Powstanie przy pierwszym uzyciu.")
+        if not path_exists(path):
+            mbox.showinfo("Folder", f"Ten folder nie istnieje albo nie ma do niego dostepu:\n{path}\n\n"
+                                    "Folder wynikow i folder logow powstaja przy pierwszym uzyciu.")
             return
         try:
             if os.name == "nt":
@@ -275,8 +304,9 @@ class App(ctk.CTk):
             mbox.showerror("Blad", f"Nie udalo sie otworzyc folderu:\n{path}\n{exc}")
 
     def _set_output_entry(self, path: Path) -> None:
+        self._output_entry_shown = str(path)
         self.output_entry.delete(0, "end")
-        self.output_entry.insert(0, str(path))
+        self.output_entry.insert(0, self._output_entry_shown)
 
     def _apply_output_root(self, path: Path, ask_create: bool = True) -> bool:
         """Sprawdza folder wynikow i zapisuje go w config.json. True gdy zapisano."""
@@ -285,7 +315,7 @@ class App(ctk.CTk):
                              "Folder wynikow mozna zmienic po zakonczeniu generowania.")
             return False
         path = Path(path)
-        if not path.exists():
+        if not path_exists(path):
             if ask_create and not mbox.askyesno(
                     "Folder nie istnieje", f"Ten folder nie istnieje:\n{path}\n\nUtworzyc go?"):
                 return False
@@ -298,23 +328,34 @@ class App(ctk.CTk):
         if problem:
             mbox.showerror("Blad", problem + "\n\nWybierz inny folder.")
             return False
-        previous = self.config_obj.output_root
-        self.config_obj.output_root = to_stored(path)
+        # Zmieniamy tylko to jedno pole w AKTUALNYM pliku — reszta config.json
+        # (tokeny, ewentualne reczne poprawki) zostaje taka, jaka jest na dysku.
         try:
-            save_config(self.config_obj, self.config_path)
+            cfg = load_config(self.config_path)
+        except Exception:
+            cfg = self.config_obj
+        previous = cfg.output_root
+        cfg.output_root = to_stored(path)
+        try:
+            save_config(cfg, self.config_path)
         except OSError as exc:
-            self.config_obj.output_root = previous
+            cfg.output_root = previous
             mbox.showerror("Blad", f"Nie udalo sie zapisac config.json:\n{exc.strerror or exc}")
             return False
+        self.config_obj = cfg
         self._set_output_entry(self.config_obj.output_root_path)
         self._append_log(f"Folder wynikow: {self.config_obj.output_root_path}")
         return True
 
     def _choose_output_dir(self) -> None:
+        if self._is_running:
+            mbox.showwarning("Trwa generowanie",
+                             "Folder wynikow mozna zmienic po zakonczeniu generowania.")
+            return
         current = self.config_obj.output_root_path
         chosen = fdialog.askdirectory(
             title="Wybierz folder wynikow",
-            initialdir=str(current if current.exists() else APP_DIR),
+            initialdir=str(current if path_exists(current) else APP_DIR),
             mustexist=False,
         )
         if chosen and self._apply_output_root(resolve_path(chosen)):
@@ -337,7 +378,14 @@ class App(ctk.CTk):
         self._open_folder(self.config_obj.output_root_path)
 
     def _create_shortcut(self) -> None:
+        if self._is_running:
+            mbox.showwarning("Trwa generowanie", "Skrot mozna utworzyc po zakonczeniu generowania.")
+            return
+        self.shortcut_status.configure(text="Tworze skrot...")
+        self.update_idletasks()
         res = create_desktop_shortcut()
+        if res.detail:
+            self._append_log(f"Skrot na pulpicie: {res.detail}")
         if res.ok:
             self.shortcut_status.configure(text="Utworzono.")
             mbox.showinfo("Skrot na pulpicie", res.message + (f"\n\n{res.path}" if res.path else ""))
@@ -351,9 +399,24 @@ class App(ctk.CTk):
         W folderze programu tworzymy go bez pytania. Poza nim (np. sciezka z innego
         komputera) NIGDY nie budujemy po cichu calego drzewa folderow — pytamy.
         """
+        # W polu Ustawien wpisano inny folder, ale go nie zapisano — nie zgadujemy.
+        typed = self.output_entry.get().strip()
+        if typed != self._output_entry_shown.strip():
+            wanted = resolve_path(typed) if typed else APP_DIR / DEFAULT_OUTPUT_DIRNAME
+            active = self.config_obj.output_root_path
+            if wanted != active:
+                if mbox.askyesno(
+                        "Niezapisany folder wynikow",
+                        f"W zakladce Ustawienia wpisano inny folder wynikow, ale go nie zapisano:\n{wanted}\n\n"
+                        "TAK - zapisz go i uzyj teraz\n"
+                        f"NIE - zostaje dotychczasowy:\n{active}"):
+                    if not self._apply_output_root(wanted):
+                        return False
+        self._set_output_entry(self.config_obj.output_root_path)
+
         path = self.config_obj.output_root_path
         default = APP_DIR / DEFAULT_OUTPUT_DIRNAME
-        if not path.exists():
+        if not path_exists(path):
             if not is_inside_app_dir(path):
                 answer = mbox.askyesnocancel(
                     "Folder wynikow nie istnieje",
@@ -366,10 +429,12 @@ class App(ctk.CTk):
                     return False
                 if answer is False:
                     path = default
+                    previous = self.config_obj.output_root
                     self.config_obj.output_root = to_stored(path)
                     try:
                         save_config(self.config_obj, self.config_path)
                     except OSError as exc:
+                        self.config_obj.output_root = previous
                         mbox.showerror("Blad", f"Nie udalo sie zapisac config.json:\n{exc.strerror or exc}")
                         return False
                     self._set_output_entry(path)

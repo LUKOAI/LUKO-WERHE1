@@ -41,8 +41,17 @@ def resolve_path(value: str | os.PathLike | None, default: str = "") -> Path:
     return Path(os.path.abspath(p))
 
 
+def path_exists(p: str | os.PathLike) -> bool:
+    """Czy sciezka istnieje — bez wyjatkow (brak dostepu, niedostepny dysk sieciowy = False)."""
+    return os.path.exists(str(p))
+
+
 def _real(p: str | os.PathLike) -> Path:
-    return Path(os.path.realpath(os.path.abspath(str(p))))
+    full = os.path.abspath(str(p))
+    try:
+        return Path(os.path.realpath(full))
+    except OSError:  # np. niedostepny udzial sieciowy — traktuj jak zwykla sciezke
+        return Path(full)
 
 
 def is_inside_app_dir(path: str | os.PathLike) -> bool:
@@ -70,9 +79,9 @@ def to_stored(path: str | os.PathLike) -> str:
 def check_writable_dir(path: str | os.PathLike) -> str | None:
     """None gdy w folderze mozna zapisywac; inaczej opis problemu (po polsku)."""
     p = Path(path)
-    if not p.exists():
-        return f"Folder nie istnieje: {p}"
-    if not p.is_dir():
+    if not os.path.exists(str(p)):
+        return f"Folder nie istnieje albo nie ma do niego dostepu: {p}"
+    if not os.path.isdir(str(p)):
         return f"To nie jest folder: {p}"
     probe = p / f".test_zapisu_{os.getpid()}.tmp"
     try:

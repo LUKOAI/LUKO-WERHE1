@@ -53,20 +53,29 @@ Auto_Potwierdzenia\            ← folder programu (dowolna nazwa i miejsce)
 5. Kliknij ZIP **prawym przyciskiem → Wyodrębnij wszystkie…**, wskaż miejsce
    (np. dysk `C:\`) i kliknij **Wyodrębnij**. Powstanie folder
    `LUKO-WERHE1-claude-desktop-automation-tool-PhjMR` — to jest **folder
-   programu**. Możesz zmienić mu nazwę na krótszą, np. `Auto_Potwierdzenia`.
-   Uwaga: po rozpakowaniu bywa „folder w folderze" o tej samej nazwie —
-   folder programu to ten, w którym widać pliki `main.py` i `Instaluj.bat`.
+   programu**. Uwaga: po rozpakowaniu bywa „folder w folderze" o tej samej
+   nazwie — folder programu to ten, w którym widać pliki `main.py`
+   i `Instaluj.bat`.
+6. **Zmień nazwę folderu programu na krótką**, np. `Auto_Potwierdzenia`,
+   i trzymaj go płytko na dysku — tak, żeby cała ścieżka była krótka,
+   np. `C:\Auto_Potwierdzenia`.
 
 Gdzie go położyć:
 
 - dobrze: zwykły folder na dysku, np. `C:\Auto_Potwierdzenia`,
+- **ważne — krótka ścieżka:** Windows ma limit długości ścieżek. W głęboko
+  zagnieżdżonym folderze (np. `Pobrane\LUKO-…\LUKO-…`) instalacja bibliotek
+  się nie uda — `Instaluj.bat` wtedy o tym napisze i poprosi o przeniesienie,
 - źle: `C:\Program Files` (Windows nie pozwala tam zapisywać),
 - źle: folder synchronizowany z OneDrive (program zapisuje dużo małych plików),
 - **nie uruchamiaj** niczego z wnętrza ZIP-a — najpierw go rozpakuj.
 
 ### 1.3. Zainstaluj — dwuklik na `Instaluj.bat`
 
-W folderze programu kliknij dwa razy plik **`Instaluj.bat`**.
+W folderze programu kliknij dwa razy plik **`Instaluj.bat`**. Rób to zwykłym
+dwuklikiem, **na koncie osoby, która będzie używać programu** — nie przez
+„Uruchom jako administrator" (skrót i przeglądarka trafiłyby wtedy na konto
+administratora).
 
 Jeśli Windows wyświetli ostrzeżenie o zabezpieczeniach, kliknij **Uruchom**
 (w niebieskim oknie „System Windows ochronił ten komputer":
@@ -154,7 +163,7 @@ angielski** (program tego wymaga do rozpoznawania przycisków).
 | **Folder programu** | Pokazuje, gdzie program teraz leży (tylko do odczytu). „Otwórz folder" otwiera go w Eksploratorze. |
 | **Folder wyników (PDF-y)** | Tu trafiają wygenerowane dokumenty. Domyślnie `WERHE_PDF` w folderze programu. |
 | „Wybierz…" | Wskazujesz inny folder — zapisuje się od razu. |
-| „Zapisz" | Zapisuje ścieżkę wpisaną ręcznie w polu. |
+| „Zapisz" | Zapisuje ścieżkę wpisaną ręcznie w polu (to samo robi klawisz Enter). |
 | „Przywróć domyślny" | Wraca do `WERHE_PDF` obok programu. |
 | „Otwórz folder wyników" | Otwiera aktualny folder wyników. |
 | **„Utwórz skrót na pulpicie"** | Tworzy (lub odświeża) skrót „Auto_Potwierdzenia" na Twoim pulpicie. |
@@ -167,6 +176,8 @@ Zasady:
 - Folder wyników leżący **w folderze programu** jest zapamiętywany „względnie",
   więc po przeniesieniu całego folderu programu wszystko dalej działa.
 - Folderu wyników nie da się zmienić w trakcie generowania.
+- Jeśli wpiszesz w polu inną ścieżkę i jej nie zapiszesz, program przed
+  generowaniem zapyta, czy ma jej użyć.
 - Jeśli ustawiony folder wyników **nie istnieje** (np. plik `config.json`
   pochodzi z innego komputera), program przed generowaniem zapyta:
   **Tak** — utwórz ten folder, **Nie** — użyj folderu domyślnego obok programu,

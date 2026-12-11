@@ -14,10 +14,13 @@ from app.models import OrderRecord
 
 
 def _register_polish_font() -> tuple[str, str]:
+    import os
+    # Windows nie zawsze jest na dysku C: — folder systemowy bierzemy ze zmiennej srodowiskowej
+    win_fonts = (os.environ.get("SystemRoot") or os.environ.get("WINDIR") or "C:/Windows") + "/Fonts/"
     candidates = [
-        ("Arial", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
-        ("Calibri", "C:/Windows/Fonts/calibri.ttf", "C:/Windows/Fonts/calibrib.ttf"),
-        ("Segoe", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/segoeuib.ttf"),
+        ("Arial", win_fonts + "arial.ttf", win_fonts + "arialbd.ttf"),
+        ("Calibri", win_fonts + "calibri.ttf", win_fonts + "calibrib.ttf"),
+        ("Segoe", win_fonts + "segoeui.ttf", win_fonts + "segoeuib.ttf"),
         ("DejaVuSans", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
     ]

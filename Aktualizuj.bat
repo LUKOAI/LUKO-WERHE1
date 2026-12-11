@@ -10,8 +10,14 @@ rem Calosc w jednym bloku: aktualizacja moze podmienic takze ten plik, a cmd
 rem czyta plik .bat na biezaco. Blok jest wczytany w calosci przed wykonaniem.
 (
   ".venv\Scripts\python.exe" update.py
+  if errorlevel 1 (
+    echo.
+    echo Aktualizacja NIE zostala ukonczona - przeczytaj komunikaty powyzej.
+    pause
+    exit /b 1
+  )
   echo.
-  echo Zamknij program Auto_Potwierdzenia i uruchom go ponownie.
+  echo Gotowe. Zamknij program Auto_Potwierdzenia i uruchom go ponownie.
   pause
   exit /b 0
 )

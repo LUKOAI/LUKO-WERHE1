@@ -21,6 +21,7 @@ class ShortcutResult:
     ok: bool
     path: str = ""
     message: str = ""
+    detail: str = ""  # informacja diagnostyczna do logu (np. dlaczego nie powstal .lnk)
 
 
 def launch_command() -> tuple[str, str]:
@@ -47,6 +48,8 @@ _PS_SCRIPT = "; ".join([
     "$desktop = [Environment]::GetFolderPath('Desktop')",
     "if (-not $desktop) { throw 'Nie znaleziono folderu Pulpit' }",
     "$lnk = Join-Path $desktop ($env:AP_NAME + '.lnk')",
+    # stary skrot o tej nazwie usuwamy, zeby nie zostaly po nim dawne ustawienia
+    "Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue",
     "$shell = New-Object -ComObject WScript.Shell",
     "$sc = $shell.CreateShortcut($lnk)",
     "$sc.TargetPath = $env:AP_TARGET",
@@ -64,7 +67,25 @@ def _powershell_exe() -> str:
     return exe if os.path.exists(exe) else "powershell"
 
 
+def _ansi_safe(*values: str) -> bool:
+    """Skroty tworzone przez WScript.Shell zapisuja sciezki w systemowej stronie kodowej.
+
+    Znak spoza niej (np. polska litera na Windows z innym jezykiem systemu) zostalby
+    po cichu znieksztalcony i skrot wskazywalby donikad — wtedy lepszy jest plik .bat.
+    """
+    try:
+        for value in values:
+            value.encode("mbcs", "strict")
+    except UnicodeEncodeError:
+        return False
+    except LookupError:  # kodek "mbcs" istnieje tylko w Windows
+        return True
+    return True
+
+
 def _create_lnk(target: str, args: str) -> ShortcutResult:
+    if not _ansi_safe(target, args, str(APP_DIR)):
+        return ShortcutResult(False, "", "sciezka programu zawiera znaki spoza strony kodowej systemu")
     env = dict(os.environ)
     env.update({
         "AP_NAME": SHORTCUT_NAME,
@@ -138,6 +159,7 @@ def create_desktop_shortcut() -> ShortcutResult:
     # Niektore firmowe komputery blokuja tworzenie skrotow z PowerShell — zwykly .bat zadziala
     bat = _create_bat_fallback(target, args)
     if bat.ok:
+        bat.detail = f"skrot .lnk nie powstal: {lnk.message}"
         return bat
     return ShortcutResult(False, "", f"Nie udalo sie utworzyc skrotu ({lnk.message}; {bat.message}).")
 

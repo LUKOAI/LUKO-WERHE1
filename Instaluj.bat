@@ -10,6 +10,9 @@ echo ============================================================
 echo Folder programu:
 echo   "%CD%"
 echo.
+echo Uruchamiaj ten plik zwyklym dwuklikiem, na koncie osoby, ktora bedzie
+echo uzywac programu - NIE przez "Uruchom jako administrator".
+echo.
 
 if not exist "main.py" goto :err_folder
 if not exist "requirements.txt" goto :err_folder
@@ -28,10 +31,21 @@ goto :err_python
 echo [1/5] Python - OK
 %PY% -c "import sys; print('      wersja ' + sys.version.split()[0])"
 
+rem Windows ogranicza dlugosc sciezek do okolo 260 znakow, a biblioteki maja
+rem gleboko zagniezdzone pliki. Zbyt dluga sciezka folderu = nieudana instalacja.
+%PY% -c "import os, sys; raise SystemExit(1 if len(os.getcwd()) > 110 else 0)"
+if %errorlevel% equ 0 goto :path_ok
+if not exist ".venv\Scripts\python.exe" goto :err_longpath
+echo UWAGA: sciezka do folderu programu jest dluga. Gdyby instalacja bibliotek
+echo sie nie udala, przenies folder w krotsze miejsce, np. C:\Auto_Potwierdzenia.
+
+:path_ok
+
 rem --- [2/5] Srodowisko programu (.venv) ------------------------------------
-rem .venv skopiowane z innego komputera nie dziala - wtedy powstaje od nowa.
+rem .venv skopiowane z innego komputera albo niedokonczone nie dziala -
+rem wtedy powstaje od nowa.
 if not exist ".venv\Scripts\python.exe" goto :make_venv
-".venv\Scripts\python.exe" -c "import sys" >nul 2>nul
+".venv\Scripts\python.exe" -c "import pip" >nul 2>nul
 if %errorlevel% equ 0 goto :venv_ok
 echo [2/5] Srodowisko .venv nie dziala na tym komputerze - tworze je od nowa...
 %PY% -m venv --clear ".venv"
@@ -90,6 +104,13 @@ echo   2. W instalatorze ZAZNACZ "Add python.exe to PATH" i kliknij "Install Now
 echo   3. Uruchom Instaluj.bat jeszcze raz.
 goto :fail
 
+:err_longpath
+echo BLAD: sciezka do folderu programu jest za dluga - patrz "Folder programu" powyzej.
+echo Windows nie pozwala na tak dlugie sciezki przy instalacji bibliotek.
+echo Przenies caly folder programu w krotkie miejsce i nadaj mu krotka nazwe,
+echo np. C:\Auto_Potwierdzenia - a potem uruchom Instaluj.bat stamtad.
+goto :fail
+
 :err_venv
 echo BLAD: nie udalo sie utworzyc srodowiska .venv.
 echo Zamknij program Auto_Potwierdzenia, jesli jest otwarty, i uruchom Instaluj.bat ponownie.
@@ -97,7 +118,10 @@ goto :fail
 
 :err_pip
 echo BLAD: nie udalo sie zainstalowac bibliotek.
-echo Sprawdz polaczenie z internetem i uruchom Instaluj.bat jeszcze raz.
+echo - Sprawdz polaczenie z internetem i uruchom Instaluj.bat jeszcze raz.
+echo - Jesli powyzej jest komunikat "No such file or directory" albo "Long Path",
+echo   folder programu ma za dluga sciezke: przenies go w krotkie miejsce,
+echo   np. C:\Auto_Potwierdzenia, i uruchom Instaluj.bat stamtad.
 goto :fail
 
 :err_browser
