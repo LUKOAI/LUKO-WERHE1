@@ -13,10 +13,13 @@ gotowe do druku pliki PDF.
    (jesli instalator ma kratke "Add python.exe to PATH" - zaznacz ja).
 2. Na tej stronie kliknij zielony przycisk **Code**, potem **Download ZIP**
    ([bezposredni link](https://github.com/LUKOAI/LUKO-WERHE1/archive/refs/heads/claude/desktop-automation-tool-PhjMR.zip)).
-3. Rozpakuj ZIP (prawy przycisk - "Wyodrebnij wszystkie") w dowolne miejsce,
-   np. `C:\Auto_Potwierdzenia`. Nie do `C:\Program Files`.
-4. W rozpakowanym folderze kliknij dwa razy **`Instaluj.bat`**. Na koncu na pulpicie
-   pojawi sie skrot **Auto_Potwierdzenia**.
+3. Rozpakuj ZIP (prawy przycisk - "Wyodrebnij wszystkie"). Folder programu to ten,
+   w ktorym widac `main.py` i `Instaluj.bat` (po rozpakowaniu bywa "folder w folderze").
+   Przenies go w krotkie miejsce i nadaj krotka nazwe, np. `C:\Auto_Potwierdzenia` -
+   Windows ma limit dlugosci sciezek i w gleboko zagniezdzonym folderze instalacja
+   sie nie uda. Nie do `C:\Program Files`.
+4. W folderze programu kliknij dwa razy **`Instaluj.bat`** (zwyklym dwuklikiem, nie
+   "jako administrator"). Na koncu na pulpicie pojawi sie skrot **Auto_Potwierdzenia**.
 5. Uruchom program skrotem, wpisz dane Apilo i kliknij "Polacz z Apilo".
 
 Program nie jest przywiazany do zadnego folderu ani nazwy uzytkownika: ustawienia

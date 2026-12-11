@@ -18,6 +18,7 @@ if not exist "main.py" goto :err_folder
 if not exist "requirements.txt" goto :err_folder
 
 rem --- [1/5] Python 3.10 lub nowszy -----------------------------------------
+echo [1/5] Sprawdzam Pythona - to moze chwile potrwac...
 set "PY="
 py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
 if %errorlevel% equ 0 set "PY=py -3"
@@ -100,8 +101,8 @@ goto :fail
 :err_python
 echo BLAD: nie znaleziono Pythona 3.10 lub nowszego.
 echo   1. Wejdz na https://www.python.org/downloads/ i pobierz Pythona.
-echo   2. W instalatorze ZAZNACZ "Add python.exe to PATH" i kliknij "Install Now".
-echo   3. Uruchom Instaluj.bat jeszcze raz.
+echo   2. Zainstaluj go. Jesli instalator ma kratke "Add python.exe to PATH" - zaznacz ja.
+echo   3. Zamknij to okno i uruchom Instaluj.bat jeszcze raz.
 goto :fail
 
 :err_longpath

@@ -24,6 +24,8 @@ API = f"https://api.github.com/repos/{OWNER}/{REPO}"
 
 # Pliki nigdy nie nadpisywane (lokalne dane / ustawienia tego komputera)
 NEVER = {"config.json"}
+# Dokumentacja: jej zablokowanie (otwarty PDF) nie oznacza nieudanej aktualizacji programu
+DOCS = {"INSTRUKCJA.pdf", "INSTRUKCJA.md", "README.md"}
 # Co pobieramy: kod aplikacji + pliki pomocnicze
 WANTED_PREFIXES = ("app/",)
 WANTED_ROOT = {
@@ -97,29 +99,40 @@ def main() -> int:
         return 1
 
     # FAZA 2: zapisz tylko zmienione (przez plik tymczasowy + podmiana)
-    changed, same, locked = [], [], []
+    changed, same, locked, locked_docs = [], [], [], []
     for rel, data in downloaded.items():
         target = root / rel
+        tmp = target.with_name(target.name + ".tmp")
         try:
             if target.exists() and target.read_bytes() == data:
                 same.append(rel)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_name(target.name + ".tmp")
             tmp.write_bytes(data)
             os.replace(tmp, target)
             changed.append(rel)
         except OSError as exc:
-            locked.append(f"{rel}: {exc} (zamknij ten plik, jesli jest otwarty, i uruchom update.py ponownie)")
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            # otwarty PDF instrukcji blokuje tylko sam siebie — program jest zaktualizowany
+            (locked_docs if rel in DOCS else locked).append(f"{rel}: {exc}")
 
     print(f"Zaktualizowano plikow: {len(changed)}")
     for rel in changed:
         print(f"  + {rel}")
     print(f"Bez zmian: {len(same)}")
+    if locked_docs:
+        print("UWAGA: nie zaktualizowano instrukcji, bo plik jest otwarty:")
+        for f in locked_docs:
+            print(f"  ! {f}")
+        print("  Zamknij go i uruchom aktualizacje jeszcze raz - sam program jest juz aktualny.")
     if locked:
         print(f"NIE UDALO SIE zapisac ({len(locked)}):")
         for f in locked:
             print(f"  ! {f}")
+        print("  Zamknij program i te pliki, jesli sa otwarte, i uruchom aktualizacje jeszcze raz.")
         return 1
     print("OK - program aktualny. Uruchom go ponownie.")
     return 0

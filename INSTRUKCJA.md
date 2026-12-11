@@ -10,7 +10,8 @@ i skleja wszystko w gotowe do druku pliki PDF.
 ## CZĘŚĆ 1 — INSTALACJA (jednorazowo, na nowym komputerze)
 
 Program **nie jest przywiązany do żadnego folderu ani nazwy użytkownika**.
-Może leżeć w dowolnym miejscu na dysku. Wszystko, czego potrzebuje — ustawienia,
+Może leżeć w dowolnym miejscu na dysku (byle ścieżka była krótka — patrz 1.2).
+Wszystko, czego potrzebuje — ustawienia,
 logi, zapamiętane logowania i (domyślnie) także wyniki — trzyma **we własnym
 folderze**, obok pliku `main.py`:
 
@@ -31,20 +32,24 @@ Auto_Potwierdzenia\            ← folder programu (dowolna nazwa i miejsce)
 
 ### 1.1. Zainstaluj Pythona
 
-1. Wejdź na https://www.python.org/downloads/ i pobierz **Python 3.11** lub nowszy.
-2. Uruchom instalator. **WAŻNE:** jeśli na pierwszym ekranie jest kratka
+1. Wejdź na <https://www.python.org/downloads/> i pobierz **Python 3.11** lub nowszy.
+2. Uruchom pobrany instalator. **WAŻNE:** jeśli na pierwszym ekranie jest kratka
    **„Add python.exe to PATH"** (w starszych wersjach „Add Python to PATH") —
    zaznacz ją.
-3. Kliknij „Install Now" i poczekaj do końca.
+3. Dokończ instalację (w klasycznym instalatorze: przycisk „Install Now")
+   i poczekaj do końca.
+
+Nie trzeba niczego więcej ustawiać — `Instaluj.bat` (punkt 1.3) sam sprawdzi,
+czy Python jest gotowy, i powie, jeśli czegoś brakuje.
 
 ### 1.2. Pobierz program z GitHuba
 
-1. Otwórz w przeglądarce stronę programu:
-   https://github.com/LUKOAI/LUKO-WERHE1/tree/claude/desktop-automation-tool-PhjMR
+1. Otwórz w przeglądarce stronę programu (kliknij link):
+   <https://github.com/LUKOAI/LUKO-WERHE1/tree/claude/desktop-automation-tool-PhjMR>
 2. Kliknij zielony przycisk **Code** (nad listą plików, po prawej), a w okienku,
    które się rozwinie — **Download ZIP** (na samym dole).
    Można też od razu użyć bezpośredniego linku do ZIP-a:
-   https://github.com/LUKOAI/LUKO-WERHE1/archive/refs/heads/claude/desktop-automation-tool-PhjMR.zip
+   <https://github.com/LUKOAI/LUKO-WERHE1/archive/refs/heads/claude/desktop-automation-tool-PhjMR.zip>
 3. Plik `LUKO-WERHE1-claude-desktop-automation-tool-PhjMR.zip` trafi do folderu
    **Pobrane**.
 4. Kliknij go **prawym przyciskiem → Właściwości**. Jeśli na dole jest kratka
@@ -351,9 +356,10 @@ zamówienia, (3) zrzut ekranu problemu — i wyślij do wsparcia.
 
 ### 2.7. Aktualizacja programu
 
-Gdy dostaniesz informację o nowej wersji: zamknij program i kliknij dwa razy
-plik **`Aktualizuj.bat`** w folderze programu. Pobierze wszystkie pliki
-najnowszej wersji i wypisze, co się zmieniło. Potem uruchom program ponownie.
+Gdy dostaniesz informację o nowej wersji: zamknij program (i tę instrukcję,
+jeśli masz otwarty plik PDF z folderu programu) i kliknij dwa razy plik
+**`Aktualizuj.bat`** w folderze programu. Pobierze wszystkie pliki najnowszej
+wersji i wypisze, co się zmieniło. Potem uruchom program ponownie.
 
 Konfiguracja (`config.json`), logowania (`browser_profiles`), logi i wyniki
 zostają nietknięte.
@@ -364,6 +370,14 @@ otwórz folder programu w Eksploratorze, kliknij w pasek adresu, wpisz
 
 ```powershell
 .\.venv\Scripts\python.exe update.py
+```
+
+Jeśli pojawi się błąd, że nie ma pliku `update.py` (bardzo stara instalacja),
+wklej najpierw tę jedną linię — pobierze aktualizator — a potem komendę powyżej
+(wtedy wystarczy raz):
+
+```powershell
+.\.venv\Scripts\python.exe -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/LUKOAI/LUKO-WERHE1/claude/desktop-automation-tool-PhjMR/update.py','update.py')"
 ```
 
 ---
