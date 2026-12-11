@@ -4,9 +4,14 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" goto :no_venv
 ".venv\Scripts\python.exe" -c "import sys" >nul 2>nul
 if %errorlevel% neq 0 goto :bad_venv
-.\.venv\Scripts\python.exe main.py
-pause
-exit /b 0
+
+rem Calosc w jednym bloku: plik moze zostac podmieniony przez aktualizacje,
+rem gdy program jest otwarty, a cmd czyta plik .bat na biezaco.
+(
+  .\.venv\Scripts\python.exe main.py
+  pause
+  exit /b 0
+)
 
 :no_venv
 echo Program nie jest jeszcze zainstalowany w tym folderze.
